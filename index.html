@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>San Diego Deque Trip — Gluten-Free Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #app { display: flex; height: 100vh; }
+  #sidebar { width: 320px; max-width: 40%; overflow-y: auto; border-right: 1px solid #e3e3e3; background: #fafafa; }
+  #sidebar h1 { font-size: 17px; margin: 0; padding: 16px; background: #1b6b4c; color: #fff; }
+  .sub { font-size: 12px; font-weight: 400; opacity: .9; display:block; margin-top:4px; }
+  .item { padding: 12px 16px; border-bottom: 1px solid #ececec; cursor: pointer; }
+  .item:hover { background: #eef6f1; }
+  .item .num { display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; background:#1b6b4c; color:#fff; border-radius:50%; font-size:12px; margin-right:8px; }
+  .item .name { font-weight: 600; font-size: 14px; }
+  .item .meta { font-size: 12px; color: #666; margin: 4px 0 0 30px; }
+  .badge { display:inline-block; font-size:10px; background:#fff3cd; color:#8a6d00; border:1px solid #ffe08a; border-radius:4px; padding:1px 5px; margin-left:6px; vertical-align:middle; }
+  #map { flex: 1; }
+  @media (max-width: 600px) { #app { flex-direction: column; } #sidebar { width:100%; max-width:100%; max-height:38vh; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <h1>San Diego Deque Trip<span class="sub">19 gluten-free spots · <span style="color:#bfe3d2;">Google</span> / <span style="color:#f2b8a8;">Yelp</span> ratings · click to locate</span></h1>
+    <div id="list"></div>
+  </div>
+  <div id="map"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// g/y = Google / Yelp star rating; gc/yc = review counts. Yelp from Yelp listings; Google from Google/aggregators (June 2026). null = not available.
+const places = [
+  {name:"Malibu Farm", addr:"831 W Harbor Dr, San Diego, CA 92101", type:"Restaurant · $$", lat:32.7090, lng:-117.1730, g:4.2, gc:"793", y:4.5, yc:"2,164"},
+  {name:"Bencotto", addr:"750 W Fir St #103, San Diego, CA 92101", type:"Italian · $$", lat:32.7256, lng:-117.1690, g:4.5, gc:"1,648", y:4.2, yc:"3,589"},
+  {name:"Monello", addr:"750 W Fir St, San Diego, CA 92101", type:"Italian · $$", lat:32.7257, lng:-117.1693, g:4.4, gc:null, y:4.0, yc:"2,289"},
+  {name:"Gaslamp Breakfast Company", addr:"551 J St, San Diego, CA 92101", type:"Breakfast · $$", lat:32.7102, lng:-117.1592, g:4.4, gc:null, y:null, yc:"1,652"},
+  {name:"Choice Juicery", addr:"1425 India St, San Diego, CA 92101", type:"Juice Bar · $$", dedicated:true, lat:32.7222, lng:-117.1686, g:null, gc:null, y:4.1, yc:"132"},
+  {name:"Las Hadas Bar and Grill", addr:"558 Fourth Ave, San Diego, CA 92101", type:"Mexican · $$", lat:32.7115, lng:-117.1601, g:4.0, gc:"1,932", y:4.2, yc:"1,937"},
+  {name:"Bandar Restaurant", addr:"845 4th Ave, San Diego, CA 92101", type:"Middle Eastern · $$$", lat:32.7137, lng:-117.1606, g:3.9, gc:"697", y:3.7, yc:"1,105"},
+  {name:"Callie", addr:"1195 Island Ave, San Diego, CA 92101", type:"Mediterranean · $$$", lat:32.7096, lng:-117.1562, g:null, gc:null, y:4.3, yc:"991"},
+  {name:"Snooze, an A.M. Eatery", addr:"3940 5th Ave, San Diego, CA 92103", type:"Breakfast · $$", lat:32.7481, lng:-117.1606, g:null, gc:null, y:4.4, yc:"8,936"},
+  {name:"Ruth's Chris Steak House", addr:"1355 N Harbor Dr, San Diego, CA 92101", type:"Steakhouse · $$$$", lat:32.7232, lng:-117.1746, g:4.6, gc:"2,642", y:4.2, yc:"2,081"},
+  {name:"The Handmade Chef Meal Prep Co.", addr:"555 West C St ste 103, San Diego, CA 92101", type:"Meal Plan · $$$", dedicated:true, lat:32.7166, lng:-117.1681, g:null, gc:null, y:4.9, yc:"64"},
+  {name:"Beach Hut Deli", addr:"900 Bayfront Ct Ste 104, San Diego, CA 92101", type:"Deli · $", lat:32.7086, lng:-117.1722, g:null, gc:null, y:4.1, yc:"465"},
+  {name:"El Tianguis Rolled Taquitos", addr:"2810 El Cajon Blvd, San Diego, CA 92104", type:"Mexican · $", dedicated:true, lat:32.7555, lng:-117.1296, g:4.8, gc:null, y:4.6, yc:"572"},
+  {name:"Bivouac Ciderworks", addr:"3986 30th St, San Diego, CA 92104", type:"Restaurant · $$", lat:32.7505, lng:-117.1296, g:4.6, gc:"569", y:4.5, yc:"497"},
+  {name:"Blanco Cocina + Cantina", addr:"1301 Orange Ave, Coronado, CA 92118", type:"Mexican · $$", lat:32.6921, lng:-117.1792, g:null, gc:null, y:4.4, yc:"258"},
+  {name:"Herb & Wood", addr:"2210 Kettner Blvd, San Diego, CA 92101", type:"Mediterranean · $$$", lat:32.7301, lng:-117.1706, g:4.5, gc:"2,267", y:4.1, yc:"2,266"},
+  {name:"Cloak & Petal", addr:"1953 India St, San Diego, CA 92101", type:"Japanese · $$", lat:32.7271, lng:-117.1696, g:null, gc:null, y:4.2, yc:"1,946"},
+  {name:"RoVino Rotisserie + Wine", addr:"2034 Kettner Blvd, San Diego, CA 92101", type:"Italian · $$", lat:32.7291, lng:-117.1701, g:4.6, gc:null, y:4.7, yc:"1,295"},
+  {name:"Encuentro Cafe", addr:"3941 Mason St, San Diego, CA 92110", type:"Cafe · $$", lat:32.7546, lng:-117.1976, g:4.7, gc:null, y:4.5, yc:"871"}
+];
+
+function ratingLine(p){
+  const g = p.g!=null ? `<b>${p.g}</b>★ Google${p.gc?` (${p.gc})`:''}` : `<span style="color:#aaa;">Google n/a</span>`;
+  const y = p.y!=null ? `<b>${p.y}</b>★ Yelp${p.yc?` (${p.yc})`:''}` : (p.yc?`<span style="color:#aaa;">Yelp (${p.yc})</span>`:`<span style="color:#aaa;">Yelp n/a</span>`);
+  return `<span style="color:#1b6b4c;">${g}</span> &nbsp;·&nbsp; <span style="color:#b5341a;">${y}</span>`;
+}
+
+// Sort by Yelp rating (desc); ties broken by review count; missing ratings last.
+places.sort((a,b) => {
+  const ay = a.y==null ? -1 : a.y, by = b.y==null ? -1 : b.y;
+  if (by !== ay) return by - ay;
+  const ac = parseInt((a.yc||"0").replace(/,/g,'')), bc = parseInt((b.yc||"0").replace(/,/g,''));
+  return bc - ac;
+});
+
+const map = L.map('map');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const markers = [];
+const bounds = [];
+places.forEach((p, i) => {
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="background:${p.dedicated?'#0a7d3c':'#c0392b'};color:#fff;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"><span style="transform:rotate(45deg);font-size:12px;font-weight:700;">${i+1}</span></div>`,
+    iconSize: [26,26], iconAnchor: [13,26], popupAnchor:[0,-24]
+  });
+  const m = L.marker([p.lat, p.lng], {icon}).addTo(map);
+  m.bindPopup(`<b>${i+1}. ${p.name}</b>${p.dedicated?' <span style="color:#0a7d3c;font-size:11px;">★ dedicated GF</span>':''}<br>${p.type}<br>${ratingLine(p)}<br><span style="color:#555;">${p.addr}</span><br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.addr)}" target="_blank">Directions ↗</a>`);
+  markers.push(m);
+  bounds.push([p.lat, p.lng]);
+});
+map.fitBounds(bounds, {padding:[40,40]});
+
+const list = document.getElementById('list');
+places.forEach((p, i) => {
+  const div = document.createElement('div');
+  div.className = 'item';
+  div.innerHTML = `<div><span class="num">${i+1}</span><span class="name">${p.name}</span>${p.dedicated?'<span class="badge">dedicated GF</span>':''}</div><div class="meta">${p.type}<br>${ratingLine(p)}<br>${p.addr}</div>`;
+  div.onclick = () => { map.setView([p.lat, p.lng], 16); markers[i].openPopup(); };
+  list.appendChild(div);
+});
+</script>
+</body>
+</html>
