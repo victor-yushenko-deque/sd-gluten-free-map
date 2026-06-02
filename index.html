@@ -82,7 +82,13 @@ places.forEach((p, i) => {
     iconSize: [26,26], iconAnchor: [13,26], popupAnchor:[0,-24]
   });
   const m = L.marker([p.lat, p.lng], {icon}).addTo(map);
-  m.bindPopup(`<b>${i+1}. ${p.name}</b>${p.dedicated?' <span style="color:#0a7d3c;font-size:11px;">★ dedicated GF</span>':''}<br>${p.type}<br>${ratingLine(p)}<br><span style="color:#555;">${p.addr}</span><br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.addr)}" target="_blank">Directions ↗</a>`);
+  const q = encodeURIComponent(p.name + ' ' + p.addr);
+  const links = `<div style="margin-top:6px;">`
+    + `<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Google ↗</a> &nbsp;·&nbsp; `
+    + `<a href="https://www.yelp.com/search?find_desc=${encodeURIComponent(p.name)}&find_loc=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">Yelp ↗</a> &nbsp;·&nbsp; `
+    + `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">Directions ↗</a>`
+    + `</div>`;
+  m.bindPopup(`<b>${i+1}. ${p.name}</b>${p.dedicated?' <span style="color:#0a7d3c;font-size:11px;">★ dedicated GF</span>':''}<br>${p.type}<br>${ratingLine(p)}<br><span style="color:#555;">${p.addr}</span>${links}`);
   markers.push(m);
   bounds.push([p.lat, p.lng]);
 });
@@ -92,8 +98,15 @@ const list = document.getElementById('list');
 places.forEach((p, i) => {
   const div = document.createElement('div');
   div.className = 'item';
-  div.innerHTML = `<div><span class="num">${i+1}</span><span class="name">${p.name}</span>${p.dedicated?'<span class="badge">dedicated GF</span>':''}</div><div class="meta">${p.type}<br>${ratingLine(p)}<br>${p.addr}</div>`;
+  const q = encodeURIComponent(p.name + ' ' + p.addr);
+  const links = `<div class="links" style="margin-top:5px;font-size:12px;">`
+    + `<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Google ↗</a> &nbsp;·&nbsp; `
+    + `<a href="https://www.yelp.com/search?find_desc=${encodeURIComponent(p.name)}&find_loc=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">Yelp ↗</a> &nbsp;·&nbsp; `
+    + `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">Directions ↗</a>`
+    + `</div>`;
+  div.innerHTML = `<div><span class="num">${i+1}</span><span class="name">${p.name}</span>${p.dedicated?'<span class="badge">dedicated GF</span>':''}</div><div class="meta">${p.type}<br>${ratingLine(p)}<br>${p.addr}${links}</div>`;
   div.onclick = () => { map.setView([p.lat, p.lng], 16); markers[i].openPopup(); };
+  div.querySelectorAll('a').forEach(a => a.addEventListener('click', e => e.stopPropagation()));
   list.appendChild(div);
 });
 </script>
